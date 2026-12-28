@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Lookout search</title>
-<meta name="description" content="Search the web, news, images and videos. No account needed.">
+<meta name="description" content="Search the web, news, images and videos, or type an address to open any site. No account needed.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0e3b47">
@@ -86,8 +86,8 @@ input::placeholder{color:var(--soft);opacity:1}
 <main id="home">
   <div class="wrap">
     <h1>Lookout</h1>
-    <p>Search the whole web. No account needed.</p>
-    <form id="f1" role="search"><input id="q1" type="search" enterkeyhint="search" autocomplete="off" placeholder="What are you looking for?" aria-label="Search the web"><button>Search</button></form>
+    <p>Search the web or open any site. No account needed.</p>
+    <form id="f1" role="search"><input id="q1" type="search" enterkeyhint="go" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Search or type a web address" aria-label="Search or type a web address"><button>Search</button></form>
     <div class="modes" role="group" aria-label="Type of search"></div>
     <section id="past" hidden><header><h2>Recent</h2><button class="txt" id="clear">Clear all</button></header><ul></ul></section>
   </div>
@@ -114,7 +114,7 @@ input::placeholder{color:var(--soft);opacity:1}
 <div id="res" hidden>
   <header id="top"><div class="wrap">
     <button class="name" id="back" aria-label="Lookout, back to start">Lookout</button>
-    <form id="f2" role="search"><input id="q2" type="search" enterkeyhint="search" autocomplete="off" aria-label="Search the web"><button>Search</button></form>
+    <form id="f2" role="search"><input id="q2" type="search" enterkeyhint="go" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Search or type a web address"><button>Search</button></form>
     <div class="modes" role="group" aria-label="Type of search"></div>
   </div></header>
   <main class="wrap" id="out" aria-live="polite"></main>
@@ -127,9 +127,26 @@ input::placeholder{color:var(--soft);opacity:1}
 var $=function(i){return document.getElementById(i)};
 function el(t,p){var e=document.createElement(t);for(var k in p||{})e[k]=p[k];for(var i=2;i<arguments.length;i++)if(arguments[i])e.append(arguments[i]);return e}
 var MODES={web:'Web',news:'News',images:'Images',videos:'Videos'},KEY='lookout.site.v1';
-var mode='web',past=[],turn=0,cache={},rest={};
+var mode='web',past=[],turn=0,cache={},rest={},SEEN='lookout.seen.v1';
+/* Results are kept for this tab, so Back from a site shows them at once */
+try{var c0=JSON.parse(sessionStorage.getItem(SEEN));if(c0&&typeof c0==='object')Object.keys(c0).forEach(function(k){if(Date.now()-c0[k].at<30*60000)cache[k]=c0[k]})}catch(e){}
+function keepSeen(){
+  var ks=Object.keys(cache).sort(function(x,y){return cache[y].at-cache[x].at}).slice(0,8),o={};ks.forEach(function(k){o[k]=cache[k]});
+  try{sessionStorage.setItem(SEEN,JSON.stringify(o))}catch(e){try{sessionStorage.removeItem(SEEN)}catch(f){}}}
 try{var p0=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(p0))past=p0.filter(function(x){return typeof x==='string'}).slice(0,15)}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(past))}catch(e){}}
+
+/* A typed web address, or '' when the words are a search. Names like node.js are searches */
+var FILES=/\.(js|jsx|ts|tsx|mjs|css|html?|json|xml|txt|md|pdf|docx?|xlsx?|pptx?|csv|exe|dll|apk|msi|png|jpe?g|gif|svg|webp|mp[34]|wav|py|java|cpp|cs|php|rb|sh|bat|ps1|ini|cfg|log)$/i;
+function address(t){
+  t=t.trim();if(!t||/\s/.test(t))return '';
+  var full=/^https?:\/\//i.test(t);
+  if(!full){
+    var name=t.split(/[\/?#]/)[0],bare=name===t,ip=/^(\d{1,3}\.){3}\d{1,3}(:\d+)?$/.test(name);
+    if(!ip&&!/^([\p{L}\p{N}]([\p{L}\p{N}-]*[\p{L}\p{N}])?\.)+(\p{L}{2,}|xn--[a-z0-9-]+)(:\d+)?$/iu.test(name))return '';
+    if(bare&&!/^www\./i.test(name)&&FILES.test(name))return '';
+    t=(ip?'http://':'https://')+t}
+  try{var u=new URL(t);return /^https?:$/.test(u.protocol)&&u.hostname?u.href:''}catch(e){return ''}}
 
 /* Text helpers */
 function isWeb(u){return /^https?:\/\//i.test(u||'')}
@@ -196,7 +213,7 @@ function about(q){
     return a.length&&a.every(function(w){return b.indexOf(w)>=0})&&a.length*2>=b.length?{title:p.title,text:p.extract,url:p.fullurl,img:p.thumbnail&&p.thumbnail.source}:null}).catch(function(){return null})}
 
 /* Drawing */
-function a(u){return el('a',{href:u,target:'_blank',rel:'noopener noreferrer'})}
+function a(u){return el('a',{href:u})}
 function pic(src,gone){var i=el('img',{alt:'',loading:'lazy',decoding:'async',referrerPolicy:'no-referrer',src:src});i.onerror=function(){(gone?i.closest(gone):i).remove()};return i}
 function row(r,q,m){
   var l=a(r.url),v=m==='videos'&&yt(r.url),t=el('div',{},el('small',{textContent:host(r.url)+(r.date?' · '+r.date:'')}),el('h3',{textContent:clean(r.title).trim()||host(r.url)}),snippet(r.text,q,r.title));
@@ -205,7 +222,8 @@ function row(r,q,m){
   else if(m==='news'&&/^(https:|data:image\/)/.test(r.img||''))l.append(pic(r.img));
   return el('li',{},l)}
 function draw(q,m,d,card,n){
-  var out=$('out');out.textContent='';
+  var out=$('out'),site=address(q);out.textContent='';
+  if(site){var s=a(site);s.className='about';s.append(el('div',{},el('h2',{textContent:'Open '+host(site)}),site));out.append(s)}
   if(card){var c=a(card.url);c.className='about';c.append(el('div',{},el('h2',{textContent:card.title}),card.text+' ',el('small',{textContent:'Wikipedia'})));if(card.img)c.append(pic(card.img));out.append(c)}
   if(!d.list.length){out.append(el('p',{className:'note',textContent:'Nothing found for “'+q+'”. Try fewer or different words.'}));return}
   if(m==='images'){var g=el('div',{className:'pics'});d.list.forEach(function(r){var l=a(r.url);l.append(pic(r.img,'a'),el('span',{textContent:r.title||''}),el('small',{textContent:host(r.url)}));g.append(l)});out.append(g)}
@@ -227,27 +245,33 @@ function run(q,m,n,keep){
   if(old&&!keep){draw(q,m,old.d,old.card,old.n);return}
   if(!keep){$('out').textContent='';$('out').append(el('div',{className:'wait'},el('span',{className:'lamp'}),'Searching the web…'))}
   Promise.all([find(q,m,n),keep&&old?old.card:m==='web'?about(q):null]).then(function(r){
-    if(me!==turn)return;cache[id]={d:r[0],card:r[1],n:n};draw(q,m,r[0],r[1],n)},
+    if(me!==turn)return;cache[id]={d:r[0],card:r[1],n:n,at:Date.now()};if(r[0].list.length)keepSeen();draw(q,m,r[0],r[1],n)},
   function(){
     if(me!==turn)return;
     if(keep&&old){draw(q,m,old.d,old.card,99);return}
     var b=el('button',{className:'more',type:'button',textContent:'Try again'});b.onclick=function(){rest={};run(q,m)};
     $('out').textContent='';$('out').append(el('p',{className:'note',textContent:navigator.onLine===false?'You are offline. Connect to the internet, then try again.':'The search services did not answer. They may be busy, or this device may have used up its free searches for now.'}),b)})}
+function remember(q){past=[q].concat(past.filter(function(x){return x.toLowerCase()!==q.toLowerCase()})).slice(0,15);save()}
 function go(q,m){q=q.trim();if(!q)return;if(document.activeElement)document.activeElement.blur();
+  var site=address(q);if(site){remember(q);location.assign(site);return}
   var h='#'+m+'='+encodeURIComponent(q);if(location.hash===h)route();else location.hash=h}
-function route(){
+function route(first){
   var h=location.hash.match(/^#(web|news|images|videos)=(.+)$/),q='';
   if(h)try{q=decodeURIComponent(h[2]).trim()}catch(e){}
-  $('home').hidden=!!q;$('res').hidden=!q;window.scrollTo(0,0);
-  if(!q){turn++;document.title='Lookout search';$('q1').value='';modes();recent();return}
-  mode=h[1];modes();$('q2').value=q;document.title=q+' · Lookout';
-  past=[q].concat(past.filter(function(x){return x.toLowerCase()!==q.toLowerCase()})).slice(0,15);save();
-  run(q,mode)}
+  $('home').hidden=!!q;$('res').hidden=!q;if(first!==true)window.scrollTo(0,0);
+  if(!q){turn++;document.title='Lookout search';$('q1').value='';label();modes();recent();return}
+  mode=h[1];modes();$('q2').value=q;label();document.title=q+' · Lookout';
+  remember(q);run(q,mode)}
+/* The button says what will happen */
+function label(){['1','2'].forEach(function(i){$('f'+i).querySelector('button').textContent=address($('q'+i).value)?'Open':'Search'})}
+$('q1').oninput=$('q2').oninput=label;
 $('f1').onsubmit=function(e){e.preventDefault();go($('q1').value,mode)};
 $('f2').onsubmit=function(e){e.preventDefault();go($('q2').value,mode)};
 $('back').onclick=function(){location.hash=''};
 $('clear').onclick=function(){past=[];save();recent()};
-window.addEventListener('hashchange',route);route();
+window.addEventListener('hashchange',function(){route()});
+window.addEventListener('pageshow',function(e){if(e.persisted&&!$('home').hidden){$('q1').value='';label();recent()}});
+route(true);
 })();
 </script>
 </body>
