@@ -80,13 +80,32 @@ input::placeholder{color:var(--soft);opacity:1}
 .pics span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pics small{color:var(--soft);display:block;font-size:13px}
 .more{display:block;width:100%;background:var(--wash);border-radius:12px;font-weight:600;margin:16px 0}
+
+#bar{display:none;margin-top:6px}
+#bar button,#bar a{color:#fff;font-weight:600;font-size:15px;min-height:40px;display:inline-flex;align-items:center;padding:0 12px;text-decoration:none;white-space:nowrap}
+#bar button:first-child{padding-left:0}
+#bar a{margin-left:auto;padding-right:0;text-decoration:underline;text-underline-offset:3px}
+#view{display:none}
+body.viewing{overflow:hidden}
+.viewing #res{height:100vh;display:flex;flex-direction:column}
+@supports(height:100dvh){.viewing #res{height:100dvh}}
+.viewing #top{padding-bottom:2px;flex:none}
+.viewing #top .modes,.viewing #top .name,.viewing #out{display:none}
+.viewing #bar{display:flex}
+.viewing #view{display:flex;flex-direction:column;flex:1;min-height:0}
+#view iframe{flex:1;width:100%;border:0;background:#fff}
+#view .pad{padding:20px 16px;max-width:760px;width:100%;margin:0 auto}
+#view .note{margin:0;border-radius:0;display:flex;align-items:center}
+#view .pad .note{border-radius:12px;margin-bottom:14px}
+#view .note button{margin-left:auto;flex:none;padding:0 6px;font-weight:600;text-decoration:underline}
+#view .btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;border-radius:12px;background:var(--wash);color:var(--ink);font-weight:600;text-decoration:none;margin-bottom:10px}
 </style>
 </head>
 <body>
 <main id="home">
   <div class="wrap">
     <h1>Lookout</h1>
-    <p>Search the web or open any site. No account needed.</p>
+    <p>Search the web and open sites right here. No account needed.</p>
     <form id="f1" role="search"><input id="q1" type="search" enterkeyhint="go" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Search or type a web address" aria-label="Search or type a web address"><button>Search</button></form>
     <div class="modes" role="group" aria-label="Type of search"></div>
     <section id="past" hidden><header><h2>Recent</h2><button class="txt" id="clear">Clear all</button></header><ul></ul></section>
@@ -116,8 +135,10 @@ input::placeholder{color:var(--soft);opacity:1}
     <button class="name" id="back" aria-label="Lookout, back to start">Lookout</button>
     <form id="f2" role="search"><input id="q2" type="search" enterkeyhint="go" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Search or type a web address"><button>Search</button></form>
     <div class="modes" role="group" aria-label="Type of search"></div>
+    <div id="bar"><button type="button" id="prev">‹ Back</button><button type="button" id="again">Reload</button><button type="button" id="live">Live view</button><a id="real" target="_blank" rel="noopener noreferrer">Real site</a></div>
   </div></header>
   <main class="wrap" id="out" aria-live="polite"></main>
+  <section id="view" aria-label="Website"></section>
 </div>
 <noscript><p style="padding:16px">Lookout needs JavaScript turned on to search.</p></noscript>
 
@@ -213,7 +234,7 @@ function about(q){
     return a.length&&a.every(function(w){return b.indexOf(w)>=0})&&a.length*2>=b.length?{title:p.title,text:p.extract,url:p.fullurl,img:p.thumbnail&&p.thumbnail.source}:null}).catch(function(){return null})}
 
 /* Drawing */
-function a(u){return el('a',{href:u})}
+function a(u){return el('a',{href:'#open='+encodeURIComponent(u)})}
 function pic(src,gone){var i=el('img',{alt:'',loading:'lazy',decoding:'async',referrerPolicy:'no-referrer',src:src});i.onerror=function(){(gone?i.closest(gone):i).remove()};return i}
 function row(r,q,m){
   var l=a(r.url),v=m==='videos'&&yt(r.url),t=el('div',{},el('small',{textContent:host(r.url)+(r.date?' · '+r.date:'')}),el('h3',{textContent:clean(r.title).trim()||host(r.url)}),snippet(r.text,q,r.title));
@@ -239,6 +260,98 @@ function recent(){
   past.slice(0,5).forEach(function(q){var o=el('button',{type:'button',textContent:q}),d=el('button',{type:'button',className:'x',textContent:'×'});
     d.setAttribute('aria-label','Remove '+q);o.onclick=function(){go(q,mode)};d.onclick=function(){past=past.filter(function(y){return y!==q});save();recent()};u.append(el('li',{},o,d))})}
 
+/* Opening websites inside this page. Firecrawl fetches the page, its own scripts are removed, and it is shown in a sealed
+   frame that cannot reach this page. Only the small script below runs in there, to pass link taps back here. */
+var INSIDE=function(){
+  var say=function(m){m.lookout=1;parent.postMessage(m,'*')},here=document.baseURI.split('#')[0];
+  var jump=function(h){var id='';try{id=decodeURIComponent(h)}catch(e){id=h}var t=document.getElementById(id)||document.getElementsByName(id)[0];if(t)t.scrollIntoView();else if(!id||id==='top')scrollTo(0,0)};
+  var names=function(n){return (n.id+' '+(typeof n.className==='string'?n.className:'')+' '+(n.getAttribute('role')||'')).toLowerCase()};
+  addEventListener('click',function(e){
+    if(e.target.closest&&e.target.closest('[data-locked]'))return say({form:1});
+    /* Close buttons on pop-ups and banners: hide the thing they belong to */
+    var c=e.target.closest&&e.target.closest('button,a,[role=button],[class*=close i],[aria-label*=close i]');
+    if(c&&(/\b(close|dismiss|hide)|[-_]close/i.test(names(c)+' '+(c.getAttribute('aria-label')||'')+' '+(c.title||''))||/^[×✕✖x]$/i.test(c.textContent.trim()))){
+      for(var n=c.parentElement,hit=null;n&&n!==document.body;n=n.parentElement){var fl=/fixed|sticky/.test(getComputedStyle(n).position);
+        if(fl||/dialog|modal|pop-?up|overlay|banner|notice|toast|alert|flash|notification|promo/.test(names(n))||n.tagName==='DIALOG'){hit=n;if(fl)break}}
+      if(hit){e.preventDefault();hit.style.setProperty('display','none','important');return}}
+    var l=e.target.closest&&e.target.closest('a[href],area[href]');if(!l)return;e.preventDefault();
+    var u=l.href;if(typeof u!=='string')return;var p=u.split('#');
+    if(p.length>1&&p[0]===here)jump(p.slice(1).join('#'));else if(/^https?:/i.test(u))say({go:u})},true);
+  addEventListener('submit',function(e){
+    e.preventDefault();var f=e.target;
+    if((f.getAttribute('method')||'get').toLowerCase()!=='get'||f.querySelector('[data-locked]'))return say({form:1});
+    var u=new URL(f.getAttribute('action')||here,here),q=new URLSearchParams();new FormData(f,e.submitter||undefined).forEach(function(v,k){if(typeof v==='string')q.append(k,v)});
+    u.search=q.toString();say({go:u.href})},true);
+  /* Cookie notices cannot be closed without the site's scripts, so take them away */
+  document.querySelectorAll('body *').forEach(function(n){
+    var k=names(n);
+    if(/cookie|consent|gdpr|onetrust|didomi|cmp-|truste|sp_message/.test(k)&&/fixed|sticky/.test(getComputedStyle(n).position))n.remove()});
+  if(START)jump(START);
+  say({ready:1});
+};
+var frame=null,shown=null,pages={},openNo=0;
+function closeView(){openNo++;frame=null;shown=null;$('view').textContent='';document.body.classList.remove('viewing')}
+function mount(set,sandbox){
+  frame=document.createElement('iframe');frame.title='Website';if(sandbox)frame.setAttribute('sandbox',sandbox);set(frame);
+  $('view').textContent='';$('view').append(frame)}
+function build(html,url){
+  var d=new DOMParser().parseFromString(html,'text/html'),b=d.querySelector('base[href]'),base=url,each=function(q,f){d.querySelectorAll(q).forEach(f)};
+  if(b)try{base=new URL(b.getAttribute('href'),url).href}catch(e){}
+  each('iframe',function(n){var v=(n.getAttribute('src')||n.getAttribute('data-src')||'').match(/youtube(?:-nocookie)?\.com\/embed\/([\w-]{11})/);
+    if(v){var l=d.createElement('a'),i=d.createElement('img');l.href='https://www.youtube.com/watch?v='+v[1];l.textContent='▶ Play video';i.src='https://i.ytimg.com/vi/'+v[1]+'/hqdefault.jpg';i.alt='';i.style.cssText='display:block;width:100%';l.prepend(i);n.replaceWith(l)}else n.remove()});
+  each('script,noscript,base,object,embed,meta[http-equiv],link[rel~=preload],link[rel~=modulepreload],link[rel~=prefetch],link[rel~=manifest],link[rel~=import]',function(n){n.remove()});
+  each('*',function(n){Array.prototype.slice.call(n.attributes).forEach(function(t){var k=t.name.toLowerCase();
+    if(/^on/.test(k)||/^(integrity|crossorigin|nonce|srcdoc|ping)$/.test(k)||(/^(href|src|action|formaction|xlink:href)$/.test(k)&&/^\s*(javascript|vbscript):/i.test(t.value)))n.removeAttribute(t.name)})});
+  /* Nobody should type a password into a copy of a site */
+  each('input[type=password i]',function(n){n.setAttribute('type','text');n.setAttribute('readonly','');n.setAttribute('data-locked','');n.setAttribute('value','');n.setAttribute('placeholder','Tap Real site to sign in')});
+  each('img,source',function(n){
+    var g=function(l){for(var i=0;i<l.length;i++){var v=n.getAttribute(l[i]);if(v)return v}},src=g(['data-src','data-lazy-src','data-original','data-lazy']),set=g(['data-srcset','data-lazy-srcset']),now=n.getAttribute('src');
+    if(src&&(!now||/^data:/.test(now))&&n.tagName==='IMG')n.setAttribute('src',src);if(set&&!n.getAttribute('srcset'))n.setAttribute('srcset',set)});
+  var r=new Uint32Array(4);crypto.getRandomValues(r);var nonce=Array.prototype.join.call(r,'');
+  var c=d.createElement('meta');c.httpEquiv='Content-Security-Policy';c.content="script-src 'nonce-"+nonce+"'; object-src 'none'; frame-src 'none'; connect-src 'none'; form-action 'none'; upgrade-insecure-requests";
+  var m=d.createElement('meta');m.name='referrer';m.content='no-referrer';
+  var bs=d.createElement('base');bs.href=base;
+  var st=d.createElement('style');st.textContent='html{overflow-y:auto!important}body{overflow-y:visible!important}img,video{max-width:100%}';
+  d.head.prepend(c,m,bs);d.head.append(st);
+  var sc=d.createElement('script');sc.setAttribute('nonce',nonce);
+  sc.textContent='('+INSIDE.toString().replace(/START/g,function(){return JSON.stringify((url.split('#')[1]||'')).replace(/</g,'\\u003c')})+')()';d.body.append(sc);
+  return(d.compatMode==='CSS1Compat'?'<!DOCTYPE html>':'')+d.documentElement.outerHTML}
+function bar(live){$('live').textContent=live?'Page view':'Live view';$('live').onclick=function(){if(live)loadPage(shown);else livePage(shown)};$('again').onclick=function(){if(live)livePage(shown);else loadPage(shown,true)}}
+function openView(u){
+  shown=u;document.body.classList.add('viewing');$('q2').value=u;label();$('real').href=u;document.title=host(u)+' · Lookout';
+  var v=yt(u);
+  if(v){bar(false);$('live').hidden=true;$('again').onclick=function(){openView(u)};
+    mount(function(f){f.referrerPolicy='strict-origin-when-cross-origin';f.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';f.allowFullscreen=true;f.src='https://www.youtube-nocookie.com/embed/'+v});return}
+  $('live').hidden=false;loadPage(u)}
+/* The site itself in a frame: everything works, but many sites refuse to be shown this way */
+function livePage(u){openNo++;bar(true);
+  if(new URL(u).host===location.host){loadPage(u);return}
+  mount(function(f){f.src=u;f.allowFullscreen=true},'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation');
+  tell('Blank page? This site does not allow Live view. Use Page view.')}
+function tell(t){var o=$('view').querySelector('.note');if(o)o.remove();var x=el('button',{type:'button',textContent:'Close'}),n=el('p',{className:'note'},el('span',{textContent:t}),x);n.setAttribute('role','status');x.onclick=function(){n.remove()};$('view').prepend(n)}
+function ready(){var w=$('view').querySelector('.wait');if(w)w.parentNode.remove()}
+function loadPage(u,fresh){
+  var me=++openNo,small=window.innerWidth<700,at=u.split('#')[0],key=(small?'m ':'d ')+at;bar(false);frame=null;
+  var wait=function(){return el('div',{className:'pad'},el('div',{className:'wait'},el('span',{className:'lamp'}),'Opening '+host(u)+'…'))};
+  var show=function(p){mount(function(f){f.srcdoc=build(p.html,p.url+(u.indexOf('#')>0?u.slice(u.indexOf('#')):''))},'allow-scripts allow-forms');$('view').prepend(wait());setTimeout(function(){if(me===openNo)ready()},8000);if(p.title)document.title=p.title+' · Lookout'};
+  if(pages[key]&&!fresh){show(pages[key]);return}
+  $('view').textContent='';$('view').append(wait());
+  call('https://api.firecrawl.dev/v2/scrape',{url:at,formats:['rawHtml'],onlyMainContent:false,mobile:small,maxAge:fresh?0:600000,timeout:30000},35000).then(function(x){
+    var d=JSON.parse(x).data||{},m=d.metadata||{};if(!d.rawHtml||!/<\w/.test(d.rawHtml))throw new Error('empty');
+    if(me!==openNo)return;var t=Array.isArray(m.title)?m.title[0]:m.title;
+    var ks=Object.keys(pages);if(ks.length>7)delete pages[ks[0]];
+    pages[key]={html:d.rawHtml,url:String(isWeb(m.url)?m.url:at).split('#')[0],title:String(t||'')};show(pages[key])}).catch(function(e){
+    if(me!==openNo)return;
+    var lv=el('button',{type:'button',className:'btn',textContent:'Try Live view'}),rl=el('a',{className:'btn',href:u,target:'_blank',rel:'noopener noreferrer',textContent:'Open the real site'});
+    lv.onclick=function(){livePage(u)};$('view').textContent='';
+    $('view').append(el('div',{className:'pad'},el('p',{className:'note',textContent:e.status===429||e.status===402?'This connection has used up its free page views for now. Live view and the real site still work.':host(u)+' could not be opened in here. Some sites block it, and files such as PDFs do not work.'}),lv,rl))})}
+window.addEventListener('message',function(e){
+  if(!frame||e.source!==frame.contentWindow||!e.data||e.data.lookout!==1)return;
+  if(typeof e.data.go==='string'&&isWeb(e.data.go)&&e.data.go.length<8000)location.hash='#open='+encodeURIComponent(e.data.go);
+  else if(e.data.ready)ready();
+  else if(e.data.form)tell('Sign-ins and forms do not work in here, to keep your details safe. Tap Real site to use them.')});
+$('prev').onclick=function(){if(history.length>1)history.back();else location.hash=''};
+
 /* Searching. The search lives after the # so Back works and links can be sent */
 function run(q,m,n,keep){
   var me=++turn,id=m+'|'+q.toLowerCase(),old=cache[id];n=n||(m==='images'?20:10);
@@ -253,14 +366,16 @@ function run(q,m,n,keep){
     $('out').textContent='';$('out').append(el('p',{className:'note',textContent:navigator.onLine===false?'You are offline. Connect to the internet, then try again.':'The search services did not answer. They may be busy, or this device may have used up its free searches for now.'}),b)})}
 function remember(q){past=[q].concat(past.filter(function(x){return x.toLowerCase()!==q.toLowerCase()})).slice(0,15);save()}
 function go(q,m){q=q.trim();if(!q)return;if(document.activeElement)document.activeElement.blur();
-  var site=address(q);if(site){remember(q);location.assign(site);return}
+  var site=address(q);if(site){remember(q);var o='#open='+encodeURIComponent(site);if(location.hash===o)route();else location.hash=o;return}
   var h='#'+m+'='+encodeURIComponent(q);if(location.hash===h)route();else location.hash=h}
 function route(first){
-  var h=location.hash.match(/^#(web|news|images|videos)=(.+)$/),q='';
+  var h=location.hash.match(/^#(open|web|news|images|videos)=(.+)$/),q='';
   if(h)try{q=decodeURIComponent(h[2]).trim()}catch(e){}
+  var site=h&&h[1]==='open'&&address(q);closeView();
   $('home').hidden=!!q;$('res').hidden=!q;if(first!==true)window.scrollTo(0,0);
   if(!q){turn++;document.title='Lookout search';$('q1').value='';label();modes();recent();return}
-  mode=h[1];modes();$('q2').value=q;label();document.title=q+' · Lookout';
+  if(site){turn++;openView(site);return}
+  if(h[1]!=='open')mode=h[1];modes();$('q2').value=q;label();document.title=q+' · Lookout';
   remember(q);run(q,mode)}
 /* The button says what will happen */
 function label(){['1','2'].forEach(function(i){$('f'+i).querySelector('button').textContent=address($('q'+i).value)?'Open':'Search'})}
