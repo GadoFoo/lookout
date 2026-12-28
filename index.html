@@ -368,6 +368,12 @@ var START={"Trending":["7631024397754600735","7335572867855306016","683941609558
 function tokSrc(id){return 'https://www.tiktok.com/player/v1/'+id+'?autoplay=1&loop=1&rel=0&description=1&music_info=1'}
 function mix(l){l=l.slice();for(var i=l.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=l[i];l[i]=l[j];l[j]=t}return l}
 var TWIST=['',' best',' new',' compilation',' 2026',' popular',' challenge'];
+/* Search can still list videos that were deleted. The player says so, and the feed drops them and moves on */
+var dropVideo=null;
+window.addEventListener('message',function(e){
+  if(!dropVideo||e.origin!=='https://www.tiktok.com')return;var d=e.data;
+  try{if(typeof d==='string')d=JSON.parse(d)}catch(x){return}
+  if(d&&d.type==='onPlayerError'&&d.value&&d.value.errorType==='INVALID_VIDEO')dropVideo(e.source)});
 function feedView(q){
   var me=++openNo,want=q||'Trending';TOPICS.forEach(function(t){if(t.toLowerCase()===want.toLowerCase())want=t});
   var more=false,ids=(feeds[want]||mix(START[want]||[])).slice(),at=-1,round=0;
@@ -387,6 +393,11 @@ function feedView(q){
     up.disabled=n===0;dn.disabled=n===ids.length-1&&more;if(n>=ids.length-3)load()};
   var fill=function(){while(reel.children.length<ids.length)reel.append(el('section'))};
   var step=function(d){var n=Math.max(0,Math.min(ids.length-1,at+d));if(reel.children[n]){reel.scrollTop=reel.children[n].offsetTop-reel.offsetTop;play(n)}};
+  dropVideo=function(src){
+    var c=reel.children[at],f=c&&c.querySelector('iframe');if(me!==openNo||!f||f.contentWindow!==src)return;
+    ids.splice(at,1);feeds[want]=ids.slice();c.remove();var n=Math.min(at,ids.length-1);at=-1;
+    if(n<0){if(more)say('No TikTok videos came back for “'+want+'”. Try another search.');else{say('Finding TikTok videos…');load()}return}
+    reel.scrollTop=reel.children[n].offsetTop-reel.offsetTop;play(n)};
   up.onclick=function(){step(-1)};dn.onclick=function(){step(1)};
   reel.onkeydown=function(e){if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();step(e.key==='ArrowDown'?1:-1)}};
   var t=0;reel.onscroll=function(){clearTimeout(t);t=setTimeout(function(){if(reel.clientHeight)play(Math.round(reel.scrollTop/reel.clientHeight))},120)};
