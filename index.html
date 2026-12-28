@@ -84,6 +84,8 @@ input::placeholder{color:var(--soft);opacity:1}
 #bar{display:none;margin-top:6px}
 #bar button,#bar a{color:#fff;font-weight:600;font-size:15px;min-height:40px;display:inline-flex;align-items:center;padding:0 12px;text-decoration:none;white-space:nowrap}
 #bar button:first-child{padding-left:0}
+#bar button[aria-pressed=true]{background:#ffd9b0;color:#2a1009;border-radius:20px}
+@media(max-width:420px){#bar button,#bar a{padding:0 8px;font-size:14px}}
 #bar a{margin-left:auto;padding-right:0;text-decoration:underline;text-underline-offset:3px}
 #view{display:none}
 body.viewing{overflow:hidden}
@@ -94,10 +96,31 @@ body.viewing{overflow:hidden}
 .viewing #bar{display:flex}
 .viewing #view{display:flex;flex-direction:column;flex:1;min-height:0}
 #view iframe{flex:1;width:100%;border:0;background:#fff}
-#view .pad{padding:20px 16px;max-width:760px;width:100%;margin:0 auto}
+#view .pad{overflow-y:auto;padding:20px 16px;max-width:760px;width:100%;margin:0 auto}
 #view .note{margin:0;border-radius:0;display:flex;align-items:center}
 #view .pad .note{border-radius:12px;margin-bottom:14px}
 #view .note button{margin-left:auto;flex:none;padding:0 6px;font-weight:600;text-decoration:underline}
+#view .scroll{flex:1;min-height:0;overflow-y:auto}
+#view .scroll .wrap{padding:14px 0 40px}
+.hits h3{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.read h1{font-size:clamp(26px,7vw,38px);margin:4px 0 16px;overflow-wrap:anywhere}
+.read h2{font-size:22px;margin:24px 0 8px}.read h3{font-size:19px;margin:18px 0 6px}
+.read p,.read ul{margin:0 0 12px;overflow-wrap:anywhere}.read ul{padding-left:20px}.read li{margin-bottom:6px}
+.read a{color:var(--link)}.read img{display:block;max-width:100%;height:auto;border-radius:10px;margin:8px 0}.read small{color:var(--soft)}
+#tok{flex:1;min-height:0;display:flex;flex-direction:column;background:#000;color:#fff;position:relative}
+#tok form{margin:8px 12px 0;padding:3px;border-radius:12px}
+#tok form input{height:40px}
+#tok .chips{display:flex;overflow-x:auto;padding:4px 8px;flex:none;scrollbar-width:none}
+#tok .chips button{flex:none;padding:0 12px;border-radius:20px;font-weight:600;font-size:15px}
+#tok .chips button[aria-pressed=true]{background:#fff;color:#000}
+#reel{flex:1;min-height:0;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:contain}
+#reel::-webkit-scrollbar{display:none}
+#reel section{height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;align-items:center;justify-content:center;padding:0 24px;text-align:center}
+#reel iframe{width:100%;height:100%;max-width:520px;background:#000;margin:0 -24px;flex:1 0 100%}
+@media(min-width:600px){#reel iframe{flex:0 1 520px;margin:0}}
+#tok .step{position:absolute;left:10px;bottom:84px;display:flex;flex-direction:column}
+#tok .step button{width:46px;height:46px;border-radius:50%;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.45);margin-top:10px;font-size:20px;line-height:1}
+#tok .step button:disabled{opacity:.35}
 #view .btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;border-radius:12px;background:var(--wash);color:var(--ink);font-weight:600;text-decoration:none;margin-bottom:10px}
 </style>
 </head>
@@ -135,7 +158,7 @@ body.viewing{overflow:hidden}
     <button class="name" id="back" aria-label="Lookout, back to start">Lookout</button>
     <form id="f2" role="search"><input id="q2" type="search" enterkeyhint="go" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Search or type a web address"><button>Search</button></form>
     <div class="modes" role="group" aria-label="Type of search"></div>
-    <div id="bar"><button type="button" id="prev">‹ Back</button><button type="button" id="again">Reload</button><button type="button" id="live">Live view</button><a id="real" target="_blank" rel="noopener noreferrer">Real site</a></div>
+    <div id="bar"><button type="button" id="prev">‹ Back</button><button type="button" id="again">Reload</button><button type="button" id="read">Reader</button><button type="button" id="live">Live</button><a id="real" target="_blank" rel="noopener noreferrer">Real site</a></div>
   </div></header>
   <main class="wrap" id="out" aria-live="polite"></main>
   <section id="view" aria-label="Website"></section>
@@ -187,10 +210,17 @@ function snippet(s,q,title){
 function call(u,body,ms){
   var c=new AbortController(),t=setTimeout(function(){c.abort()},ms||12000);
   return fetch(u,{method:body?'POST':'GET',signal:c.signal,credentials:'omit',headers:body?{'Content-Type':'application/json','Accept':'application/json, text/event-stream'}:{},body:body?JSON.stringify(body):undefined})
-    .then(function(r){if(!r.ok){var e=new Error('HTTP '+r.status);e.status=r.status;throw e}return r.text()}).then(function(x){clearTimeout(t);return x},function(e){clearTimeout(t);throw e})}
+    .then(function(r){if(r.ok)return r.text();return r.text().catch(function(){return ''}).then(function(x){
+      var e=new Error('HTTP '+r.status);e.status=r.status;try{e.wait=+JSON.parse(x).retry_after_seconds||0}catch(f){}throw e})}).then(function(x){clearTimeout(t);return x},function(e){clearTimeout(t);throw e})}
+/* Firecrawl gives each connection a free allowance. Once it runs out, remember that and use the other services until it resets */
+var FULL='lookout.full.v1',fullAt=0;try{fullAt=+localStorage.getItem(FULL)||0}catch(e){}
+function fire(path,body,ms){
+  if(fullAt>Date.now()){var e=new Error('limit');e.status=429;e.known=true;return Promise.reject(e)}
+  return call('https://api.firecrawl.dev/v2/'+path,body,ms).catch(function(e){
+    if(e.status===402||e.status===429){fullAt=Date.now()+Math.min(e.wait||60,86400)*1000;try{localStorage.setItem(FULL,fullAt)}catch(f){}}throw e})}
 function firecrawl(q,m,n){
   var kind=m==='news'?'news':m==='images'?'images':'web';
-  return call('https://api.firecrawl.dev/v2/search',{query:m==='videos'?q+' site:youtube.com':q,limit:n,sources:[kind]}).then(function(x){
+  return fire('search',{query:m==='videos'?q+' site:youtube.com':q,limit:n,sources:[kind]}).then(function(x){
     var d=(JSON.parse(x).data||{})[kind]||[];
     return d.map(function(r){return{url:r.url,title:r.title,text:r.description||r.snippet,date:r.date,img:r.imageUrl}})})}
 function parallel(q,m){
@@ -217,14 +247,14 @@ function yt(u){var m=String(u).match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shor
 
 /* Best service first; the next one takes over when a service is busy, over its limit or finds nothing */
 function find(q,m,n){
-  var line=m==='images'?[['Firecrawl',firecrawl],['Wikimedia Commons',commons]]:[['Firecrawl',firecrawl],['Parallel',parallel],['Mwmbl',mwmbl]];
+  var line=m==='images'?[['Firecrawl',firecrawl],['Wikimedia Commons',commons]]:(m==='news'||n>10?[['Firecrawl',firecrawl],['Parallel',parallel]]:[['Parallel',parallel],['Firecrawl',firecrawl]]).concat([['Mwmbl',mwmbl]]);
   var failed=0,i=0;
   function next(){
     if(i>=line.length){if(failed===line.length)throw new Error('all failed');return{list:[],from:''}}
     var name=line[i][0],fn=line[i][1];i++;
     if(rest[name]>Date.now()){failed++;return next()}
     return Promise.resolve().then(function(){return fn(q,m,n)}).then(function(l){l=tidy(l,m);return l.length?{list:l,from:name}:next()},
-      function(e){failed++;if(e.status===402||e.status===429||e.status===403)rest[name]=Date.now()+10*60000;return next()})}
+      function(e){failed++;if(name!=='Firecrawl'&&(e.status===402||e.status===429||e.status===403))rest[name]=Date.now()+10*60000;return next()})}
   return Promise.resolve().then(next)}
 /* A short summary when the search names something Wikipedia has a page on */
 function about(q){
@@ -237,7 +267,7 @@ function about(q){
 function a(u){return el('a',{href:'#open='+encodeURIComponent(u)})}
 function pic(src,gone){var i=el('img',{alt:'',loading:'lazy',decoding:'async',referrerPolicy:'no-referrer',src:src});i.onerror=function(){(gone?i.closest(gone):i).remove()};return i}
 function row(r,q,m){
-  var l=a(r.url),v=m==='videos'&&yt(r.url),t=el('div',{},el('small',{textContent:host(r.url)+(r.date?' · '+r.date:'')}),el('h3',{textContent:clean(r.title).trim()||host(r.url)}),snippet(r.text,q,r.title));
+  var l=a(r.url),v=m==='videos'&&yt(r.url),t=el('div',{},el('small',{textContent:host(r.url)+(r.date?' · '+r.date:'')}),el('h3',{textContent:clean(r.title).trim()||host(r.url)}),m==='videos'?snippet(r.text,q,r.title).replace(/^(.{80}\S*)[\s\S]+$/,'$1…'):snippet(r.text,q,r.title));
   l.append(t);
   if(v)l.append(pic('https://i.ytimg.com/vi/'+v+'/mqdefault.jpg'));
   else if(m==='news'&&/^(https:|data:image\/)/.test(r.img||''))l.append(pic(r.img));
@@ -249,7 +279,7 @@ function draw(q,m,d,card,n){
   if(!d.list.length){out.append(el('p',{className:'note',textContent:'Nothing found for “'+q+'”. Try fewer or different words.'}));return}
   if(m==='images'){var g=el('div',{className:'pics'});d.list.forEach(function(r){var l=a(r.url);l.append(pic(r.img,'a'),el('span',{textContent:r.title||''}),el('small',{textContent:host(r.url)}));g.append(l)});out.append(g)}
   else{var u=el('ul',{className:'hits'+(m==='videos'?' video':'')});d.list.forEach(function(r){u.append(row(r,q,m))});out.append(u)}
-  if(d.from==='Firecrawl'&&n<40&&d.list.length>=n*.6){var b=el('button',{className:'more',type:'button',textContent:'More results'});
+  if(fullAt<Date.now()&&d.from!=='Mwmbl'&&d.from!=='Wikimedia Commons'&&n<40&&d.list.length>=n*.6){var b=el('button',{className:'more',type:'button',textContent:'More results'});
     b.onclick=function(){b.textContent='Getting more…';b.disabled=true;run(q,m,n+(m==='images'?20:10),true)};out.append(b)}
   out.append(el('p',{className:'foot',textContent:'Results from '+d.from+'.'}))}
 function modes(){document.querySelectorAll('.modes').forEach(function(box){box.textContent='';Object.keys(MODES).forEach(function(k){
@@ -259,6 +289,119 @@ function recent(){
   $('past').hidden=!past.length;var u=$('past').querySelector('ul');u.textContent='';
   past.slice(0,5).forEach(function(q){var o=el('button',{type:'button',textContent:q}),d=el('button',{type:'button',className:'x',textContent:'×'});
     d.setAttribute('aria-label','Remove '+q);o.onclick=function(){go(q,mode)};d.onclick=function(){past=past.filter(function(y){return y!==q});save();recent()};u.append(el('li',{},o,d))})}
+
+/* Big social and video sites refuse to be copied or framed, but offer official players that are allowed. Each address is
+   turned into the player, a search, a list of the site's pages, or the TikTok feed */
+function special(u){
+  var x=new URL(u),h=x.hostname.replace(/^(www|m|mobile|old|new|web|music)\./,''),p=x.pathname,e=encodeURIComponent,m,q=x.searchParams.get('q')||x.searchParams.get('search_query')||x.searchParams.get('keyword')||'',me=location.hostname||'localhost';
+  var seg=p.split('/').filter(Boolean),first=seg[0]||'';
+  if(yt(u))return{src:'https://www.youtube-nocookie.com/embed/'+yt(u)};
+  if(h==='youtube.com'){
+    if(m=x.searchParams.get('list'))return{src:'https://www.youtube-nocookie.com/embed/videoseries?list='+e(m)};
+    if(/^(live|embed)$/.test(first)&&/^[\w-]{11}$/.test(seg[1]||''))return{src:'https://www.youtube-nocookie.com/embed/'+seg[1]};
+    return{go:'#videos='+e(q||(first==='shorts'?'popular shorts':first.charAt(0)==='@'?first.slice(1):/^(c|channel|user)$/.test(first)&&seg[1]?seg[1]:'popular videos this week'))}}
+  if(h==='tiktok.com'||/\.tiktok\.com$/.test(h)){
+    if(m=p.match(/\/(?:video|photo|v|embed(?:\/v2)?|player\/v1)\/(\d{15,})/))return{src:tokSrc(m[1])};
+    if(/^@[\w.]+$/.test(first))return{src:'https://www.tiktok.com/embed/'+first};
+    if(first==='tag'&&seg[1])return{src:'https://www.tiktok.com/embed/tag/'+seg[1]};
+    if(h==='tiktok.com'&&first!=='t')return{feed:q||(first==='discover'&&seg[1]?decodeURIComponent(seg[1]).replace(/-/g,' '):'')};
+    return null}
+  if(h==='instagram.com'){
+    if(m=p.match(/\/(p|reel|reels|tv)\/([\w-]{5,})/))return{src:'https://www.instagram.com/'+(m[1]==='reels'?'reel':m[1])+'/'+m[2]+'/embed/'};
+    if(/^[\w.]+$/.test(first)&&!/^(explore|accounts|reels|direct|stories|about|legal)$/.test(first))return{src:'https://www.instagram.com/'+first+'/embed'};
+    return{list:'instagram.com',q:q||'popular'}}
+  if(h==='x.com'||h==='twitter.com'){
+    if(m=p.match(/\/status(?:es)?\/(\d+)/))return{src:'https://platform.twitter.com/embed/Tweet.html?dnt=true&id='+m[1]};
+    if(/^\w{1,15}$/.test(first)&&!/^(home|explore|search|i|login|settings|notifications|messages)$/.test(first))return{read:1};
+    return{list:'x.com',q:q||'trending today'}}
+  if(h==='reddit.com'||h==='redd.it'){
+    if(m=p.match(/^\/(r|user)\/([\w-]+)\/comments\/(\w+)/))return{src:'https://embed.reddit.com/'+m[1]+'/'+m[2]+'/comments/'+m[3]+'/?embed=true'};
+    return q?{list:'reddit.com',q:q}:{read:1}}
+  if(h==='facebook.com'||h==='fb.watch'){
+    if(h==='fb.watch'||/\/(videos|watch|reel)(\/|$)/.test(p)&&(seg.length>1||x.searchParams.get('v')))return{src:'https://www.facebook.com/plugins/video.php?show_text=true&href='+e(u)};
+    if(seg.length===1&&/^[\w.-]+$/.test(first)&&!/^(login|watch|marketplace|groups|gaming|events|help|reel)$/.test(first))return{src:'https://www.facebook.com/plugins/page.php?tabs=timeline&width='+Math.max(180,Math.min(500,(typeof innerWidth==='number'?innerWidth:500)))+'&height=900&adapt_container_width=true&href='+e('https://www.facebook.com/'+first)};
+    return{list:'facebook.com',q:q||'popular pages'}}
+  if(h==='twitch.tv'||h==='clips.twitch.tv'){
+    m=h==='clips.twitch.tv'?first:seg[1]==='clip'?seg[2]:'';if(m)return{src:'https://clips.twitch.tv/embed?parent='+e(me)+'&clip='+e(m)};
+    if(first==='videos'&&seg[1])return{src:'https://player.twitch.tv/?parent='+e(me)+'&video='+e(seg[1])};
+    if(seg.length===1&&/^\w{3,25}$/.test(first)&&!/^(directory|downloads|jobs|search|login|signup|settings|turbo)$/.test(first))return{src:'https://player.twitch.tv/?parent='+e(me)+'&channel='+e(first)};
+    return null}
+  if(h==='open.spotify.com'&&(m=p.match(/(track|album|playlist|artist|episode|show)\/(\w+)/)))return{src:'https://open.spotify.com/embed/'+m[1]+'/'+m[2]};
+  if(h==='soundcloud.com'&&first&&!/^(discover|search|charts|upload|stream)$/.test(first))return{src:'https://w.soundcloud.com/player/?visual=true&url='+e(u)};
+  if(h==='vimeo.com'&&(m=p.match(/^\/(\d+)/)))return{src:'https://player.vimeo.com/video/'+m[1]};
+  if(q&&(/^google\.[a-z.]+$/.test(h)&&first==='search'||h==='bing.com'&&first==='search'||h==='duckduckgo.com'))return{go:'#web='+e(q)};
+  if(!first&&/^(google\.com|bing\.com|duckduckgo\.com)$/.test(h))return{go:''};
+  return null}
+function player(src){mount(function(f){f.referrerPolicy='strict-origin-when-cross-origin';f.allow='autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write';f.src=src})}
+
+/* Pages found on one site only */
+function onSite(site,q,n){
+  var ok=function(l){var r=tidy(l,'web').filter(function(x){return (host(x.url)+new URL(x.url).pathname).toLowerCase().indexOf(site.toLowerCase())>=0});if(!r.length)throw new Error('none');return r};
+  var full=q+' site:'+site;
+  var a=function(){return parallel(full,'web').then(ok)},b=function(){return firecrawl(full,'web',n).then(ok)};
+  return a().catch(b)}
+function listView(site,q){
+  var me=++openNo;$('view').textContent='';$('view').append(el('div',{className:'pad'},el('div',{className:'wait'},el('span',{className:'lamp'}),'Finding pages on '+site+'…')));
+  onSite(site,q,20).then(function(l){if(me!==openNo)return;
+    var u=el('ul',{className:'hits'});l.forEach(function(r){u.append(row(r,q,'web'))});
+    $('view').textContent='';$('view').append(el('div',{className:'scroll'},el('div',{className:'wrap'},siteSearch(site),u)))},
+  function(){if(me!==openNo)return;$('view').textContent='';$('view').append(el('div',{className:'pad'},siteSearch(site),el('p',{className:'note',textContent:'No pages came back from '+site+'. Try another search, or tap Real site.'})))})}
+function siteSearch(site){
+  var i=el('input',{type:'search',enterKeyHint:'search',placeholder:'Search '+site}),f=el('form',{},i,el('button',{textContent:'Search'}));i.setAttribute('aria-label','Search '+site);
+  f.style.cssText='border:2px solid var(--line);margin-bottom:14px';
+  f.onsubmit=function(e){e.preventDefault();var q=i.value.trim();if(q){i.blur();listView(site,q)}};return f}
+
+/* TikTok: a feed you swipe, made from TikTok's own player */
+var TOPICS=['Trending','Funny','Gaming','Cats','Dogs','Sports','Cooking','Satisfying','Dance','DIY','Space'],feeds={};
+/* Popular videos from TikTok's own hashtag pages (December 2026), so each topic starts at once */
+var START={"Trending":["7631024397754600735","7335572867855306016","6839416095586159878","7384221447847218437","7584994593431768333","7473994857350974750","6941010483021466885","7433840363829218565","6916965467907263750","6889972413971401985","7327785537656409377","7292857078174059809","7328160671084907818","7326232336096333088","7328517985310690593","7327337048874994976","7327753376123391264","7328886397920693537","7328046508861967658","7285794269443394848"],
+  "Funny":["7057727079848103169","6989446102336457986","7022908844124720386","7071526862685523201","7059297985766771970","7067813284212133122","7072898650904595714","7063649825950158082","7054312151686679809","7052126361472781569","7450447151378844950","7335146415137574177","7333611813751311648","7324308414903995681","7310265958155832608","7308786025910881569","7309502743616474401","7309813232418491680","7304370806933523745","7235630115961490696"],
+  "Gaming":["7343716901014539553","7127084127198743850","7011644344453139718","7349937525684833568","7131394248003341614","7407469504214633761","7384702709565377825","7406410104423173409","7234161298412473626","7232211519503682843","7232757746032971035","7232334591057513754","7231939851321363738","7231591369368735002","7230124724724976923","7107172471857614085","7108412923780910342","7107263713182371077"],
+  "Cats":["7571394880136629518","7563032895007345951","7091381150156901678","7522931784967884088","7392951564324850951","7423197867440966955","7336417320446856450","7672492966472191262","7121406912490392838","7491989294274350366","7345101300750748970","7326218472130694442","7346957536442076459","7149565901543607598","7313586883789917482","7239385348659318022"],
+  "Dogs":["7476029896284851478","7513772947006311726","7545792747177856270","7336417320446856450","7079513184146607365","6881121438632267010","7424530901624720683","6956984693027917062","7145293631782522154","6900241523162582273","6920196874641149189","6920771651617492229","6920486258443570434","6922535029939752198","6920335045613964549","6915072386039549190","6900585814611250438","6913679276101487873","6917691275810508038"],
+  "Sports":["7221208211947293957","7221105698715864325","7220761057558596869","7220392676850453766","7220370064980167941","7220380425389231366","7220407841037896966","7220824463753989381","7218595998040345861","7220108930360331525","7233113452812717318","7225132981290028314","7231542412185832710","7229962190294371589","7229440093486992645","7226729030651825413","7222965623347809541","7225214238988471557","7225257589473299717","7215639849808694534"],
+  "Cooking":["7125823187908070661","7138098745467587846","7140666669512297733","7138031226216058118","7113906632505019654","7119910314073705733","7118776233168620806","7496270131530714414","7040790114498350341","6968110778725485829","7222707275868196101","7215920793774050565","7216648968380370182","7214871758665567493","7205894113013632262","7225314834747837701","7222221021061942534","7218950626661649670","7226676029295791365","7223317668953066757"],
+  "Satisfying":["7212981630904864005","6829613641491418374","6930998269871000838","7036019851470621958","7160536035599109422","6958837722614107397","7084618485598375173","7240478713773837614","7025406884534390021","6650608709821009158","6653473435747880197","6646036217458593029","6637913176572693765","6644364547677228289","6648848862112910598","6652309288586841350","6654944909558025478","6642460152572153093","6652136316257438982"],
+  "Dance":["7420901841338240288","7674879965342485790","7512853309359721746","6817924817761651974","7424533336820944161","7054576692836191535","7278926649180146945","7510816428522638638","7291847107886025992","7311629066707143941"],
+  "DIY":["6965825589555121410","6992516745193966849","7173233013315095813","7169264196243164421","7151798749549890821","7164725073591405830","7155232608048172293","7178475162365349125","7157768503670443270","7157014756522478854","6832954629890772226","6832250316847631622","6832953067311238401","6831859624711326982","6759841026803879174","6785243023803567365","6785009781074693381","6784085234121018629","6784385159845137669","6784805928815332613"],
+  "Space":["7466825421787581718","7626844062213016848","7177106565202382126","7315775675997195553","7626066744645307655","7329394540022975787","7119866331112983850","7112195770756910379","7117664464085765418","7115855456525880618","7116618276213493038","7111168706079640878","7114541569608256810","7113362492390247726","7116256352112004394","7112950416304000302"]};
+function tokSrc(id){return 'https://www.tiktok.com/player/v1/'+id+'?autoplay=1&loop=1&rel=0&description=1&music_info=1'}
+function mix(l){l=l.slice();for(var i=l.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=l[i];l[i]=l[j];l[j]=t}return l}
+var TWIST=['',' best',' new',' compilation',' 2026',' popular',' challenge'];
+function feedView(q){
+  var me=++openNo,want=q||'Trending';TOPICS.forEach(function(t){if(t.toLowerCase()===want.toLowerCase())want=t});
+  var more=false,ids=(feeds[want]||mix(START[want]||[])).slice(),at=-1,round=0;
+  var i=el('input',{type:'search',enterKeyHint:'search',placeholder:'Search TikTok',value:q||''}),form=el('form',{},i,el('button',{textContent:'Search'}));i.setAttribute('aria-label','Search TikTok');
+  var chips=el('div',{className:'chips'}),reel=el('div',{id:'reel',tabIndex:0}),up=el('button',{type:'button',textContent:'↑'}),dn=el('button',{type:'button',textContent:'↓'});
+  up.setAttribute('aria-label','Previous video');dn.setAttribute('aria-label','Next video');
+  var open=function(t){location.hash='#open='+encodeURIComponent('https://www.tiktok.com/search?q='+encodeURIComponent(t))};
+  form.onsubmit=function(e){e.preventDefault();if(i.value.trim()){i.blur();open(i.value.trim())}};
+  TOPICS.forEach(function(t){var b=el('button',{type:'button',textContent:t});b.setAttribute('aria-pressed',String(t.toLowerCase()===want.toLowerCase()));b.onclick=function(){open(t)};chips.append(b)});
+  var say=function(t){reel.textContent='';reel.append(el('section',{},t))};
+  /* Only the video on screen is loaded, so just one plays at a time */
+  var play=function(n){
+    if(me!==openNo||n<0||n>=ids.length)return;
+    if(n!==at){at=n;Array.prototype.forEach.call(reel.children,function(c,k){
+      if(k!==n){if(c.firstChild)c.textContent='';return}
+      var f=el('iframe',{title:'TikTok video',src:tokSrc(ids[k])});f.allow='autoplay; encrypted-media; fullscreen';f.referrerPolicy='strict-origin-when-cross-origin';c.append(f)})}
+    up.disabled=n===0;dn.disabled=n===ids.length-1&&more;if(n>=ids.length-3)load()};
+  var fill=function(){while(reel.children.length<ids.length)reel.append(el('section'))};
+  var step=function(d){var n=Math.max(0,Math.min(ids.length-1,at+d));if(reel.children[n]){reel.scrollTop=reel.children[n].offsetTop-reel.offsetTop;play(n)}};
+  up.onclick=function(){step(-1)};dn.onclick=function(){step(1)};
+  reel.onkeydown=function(e){if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();step(e.key==='ArrowDown'?1:-1)}};
+  var t=0;reel.onscroll=function(){clearTimeout(t);t=setTimeout(function(){if(reel.clientHeight)play(Math.round(reel.scrollTop/reel.clientHeight))},120)};
+  var busy=false;
+  function load(){
+    if(busy||more)return;busy=true;var first=!ids.length,topic=(/^trending$/i.test(want)?'viral funny video':want+' video')+TWIST[round++];
+    onSite('tiktok.com',topic,20).then(function(l){
+      l.forEach(function(r){var m=r.url.match(/\/video\/(\d{15,})/);if(m&&ids.indexOf(m[1])<0)ids.push(m[1])});
+      more=round>=TWIST.length;busy=false;if(me!==openNo)return;
+      if(!ids.length&&!more)return load();
+      if(!ids.length)return say('No TikTok videos came back for “'+want+'”. Try another search.');
+      feeds[want]=ids.slice();if(first)reel.textContent='';fill();if(first)play(0);else dn.disabled=at===ids.length-1},
+    function(){more=round>=TWIST.length;busy=false;if(me===openNo&&!ids.length&&!more)return load();if(me===openNo&&!ids.length)say('No TikTok videos could be found for that right now. Try one of the topics above.')})}
+  $('view').textContent='';$('view').append(el('div',{id:'tok'},form,chips,reel,el('div',{className:'step'},up,dn)));
+  if(ids.length){fill();play(0)}else{say('Finding TikTok videos…');load()}}
 
 /* Opening websites inside this page. Firecrawl fetches the page, its own scripts are removed, and it is shown in a sealed
    frame that cannot reach this page. Only the small script below runs in there, to pass link taps back here. */
@@ -316,35 +459,87 @@ function build(html,url){
   var sc=d.createElement('script');sc.setAttribute('nonce',nonce);
   sc.textContent='('+INSIDE.toString().replace(/START/g,function(){return JSON.stringify((url.split('#')[1]||'')).replace(/</g,'\\u003c')})+')()';d.body.append(sc);
   return(d.compatMode==='CSS1Compat'?'<!DOCTYPE html>':'')+d.documentElement.outerHTML}
-function bar(live){$('live').textContent=live?'Page view':'Live view';$('live').onclick=function(){if(live)loadPage(shown);else livePage(shown)};$('again').onclick=function(){if(live)livePage(shown);else loadPage(shown,true)}}
+function bar(now){
+  ['read','live'].forEach(function(k){$(k).hidden=false;$(k).setAttribute('aria-pressed',String(k===now))});
+  $('live').onclick=function(){if(now==='live')loadPage(shown);else livePage(shown)};
+  $('read').onclick=function(){if(now==='read')loadPage(shown);else readPage(shown)};
+  $('again').onclick=function(){if(now==='live')livePage(shown);else if(now==='read')readPage(shown);else loadPage(shown,true)}}
 function openView(u){
   shown=u;document.body.classList.add('viewing');$('q2').value=u;label();$('real').href=u;document.title=host(u)+' · Lookout';
-  var v=yt(u);
-  if(v){bar(false);$('live').hidden=true;$('again').onclick=function(){openView(u)};
-    mount(function(f){f.referrerPolicy='strict-origin-when-cross-origin';f.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';f.allowFullscreen=true;f.src='https://www.youtube-nocookie.com/embed/'+v});return}
-  $('live').hidden=false;loadPage(u)}
+  var v=null;try{v=special(u)}catch(e){}
+  if(v&&v.read)v=0;
+  if(v&&v.go!==undefined){location.replace(location.pathname+location.search+(v.go||'#'));return}
+  if(v){$('live').hidden=$('read').hidden=true;$('again').onclick=function(){if('feed' in v)delete feeds[v.feed||'Trending'];openView(u)};
+    if('feed' in v){document.title='TikTok · Lookout';feedView(v.feed)}else if(v.list)listView(v.list,v.q);else{openNo++;player(v.src)}return}
+  if(v===0)readPage(u);else loadPage(u)}
 /* The site itself in a frame: everything works, but many sites refuse to be shown this way */
-function livePage(u){openNo++;bar(true);
+function livePage(u){openNo++;bar('live');
   if(new URL(u).host===location.host){loadPage(u);return}
   mount(function(f){f.src=u;f.allowFullscreen=true},'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation');
-  tell('Blank page? This site does not allow Live view. Use Page view.')}
+  tell('Blank page? This site does not allow Live view. Tap Live again to go back.')}
 function tell(t){var o=$('view').querySelector('.note');if(o)o.remove();var x=el('button',{type:'button',textContent:'Close'}),n=el('p',{className:'note'},el('span',{textContent:t}),x);n.setAttribute('role','status');x.onclick=function(){n.remove()};$('view').prepend(n)}
 function ready(){var w=$('view').querySelector('.wait');if(w)w.parentNode.remove()}
 function loadPage(u,fresh){
-  var me=++openNo,small=window.innerWidth<700,at=u.split('#')[0],key=(small?'m ':'d ')+at;bar(false);frame=null;
+  var me=++openNo,small=window.innerWidth<700,at=u.split('#')[0],key=(small?'m ':'d ')+at;bar('');frame=null;
   var wait=function(){return el('div',{className:'pad'},el('div',{className:'wait'},el('span',{className:'lamp'}),'Opening '+host(u)+'…'))};
   var show=function(p){mount(function(f){f.srcdoc=build(p.html,p.url+(u.indexOf('#')>0?u.slice(u.indexOf('#')):''))},'allow-scripts allow-forms');$('view').prepend(wait());setTimeout(function(){if(me===openNo)ready()},8000);if(p.title)document.title=p.title+' · Lookout'};
   if(pages[key]&&!fresh){show(pages[key]);return}
   $('view').textContent='';$('view').append(wait());
-  call('https://api.firecrawl.dev/v2/scrape',{url:at,formats:['rawHtml'],onlyMainContent:false,mobile:small,maxAge:fresh?0:600000,timeout:30000},35000).then(function(x){
-    var d=JSON.parse(x).data||{},m=d.metadata||{};if(!d.rawHtml||!/<\w/.test(d.rawHtml))throw new Error('empty');
-    if(me!==openNo)return;var t=Array.isArray(m.title)?m.title[0]:m.title;
-    var ks=Object.keys(pages);if(ks.length>7)delete pages[ks[0]];
-    pages[key]={html:d.rawHtml,url:String(isWeb(m.url)?m.url:at).split('#')[0],title:String(t||'')};show(pages[key])}).catch(function(e){
+  setTimeout(function(){var w=$('view').querySelector('.wait');if(me===openNo&&w)w.lastChild.textContent='Still opening '+host(u)+'. Big sites can take 15 seconds.'},5000);
+  whole(at,small,fresh).then(function(p){if(me!==openNo)return;
+    var ks=Object.keys(pages);if(ks.length>7)delete pages[ks[0]];pages[key]=p;show(p)}).catch(function(e){
     if(me!==openNo)return;
-    var lv=el('button',{type:'button',className:'btn',textContent:'Try Live view'}),rl=el('a',{className:'btn',href:u,target:'_blank',rel:'noopener noreferrer',textContent:'Open the real site'});
-    lv.onclick=function(){livePage(u)};$('view').textContent='';
-    $('view').append(el('div',{className:'pad'},el('p',{className:'note',textContent:e.status===429||e.status===402?'This connection has used up its free page views for now. Live view and the real site still work.':host(u)+' could not be opened in here. Some sites block it, and files such as PDFs do not work.'}),lv,rl))})}
+    readPage(u,e.status===429||e.status===402?'Full pages are used up on this connection for now, so this is the text and links. Live or Real site may show more.':host(u)+' does not allow a full copy, so this is the text and links.')})}
+/* The complete page. Wikipedia hands its own out freely, so it does not use up the allowance */
+function whole(at,small,fresh){
+  var w=at.match(/^https:\/\/([a-z-]+)\.(?:m\.)?wikipedia\.org\/wiki\/([^?#]+)$/);
+  if(w)return call('https://'+w[1]+'.wikipedia.org/api/rest_v1/page/html/'+w[2].replace(/\//g,'%2F'),null,20000).then(function(x){
+    var t=decodeURIComponent(w[2]).replace(/_/g,' ');
+    return{html:x.replace(/<body[^>]*>/,function(b){return b+'<h1>'+t.replace(/[&<>"]/g,function(c){return'&#'+c.charCodeAt(0)+';'})+'</h1>'}).replace('</head>','<style>body{font:16px/1.6 sans-serif;max-width:900px;margin:0 auto;padding:12px 16px;color:#202122;background:#fff}h1,h2{font-family:Georgia,serif;font-weight:400;border-bottom:1px solid #ccc}a{color:#36c;text-decoration:none}figure{margin:12px 0;max-width:100%}img{height:auto}table{max-width:100%;overflow-x:auto}.infobox{border:1px solid #ccc;background:#f8f9fa;font-size:14px;padding:6px}@media(min-width:700px){.infobox{float:right;margin:0 0 12px 16px;max-width:300px}}@media(max-width:699px){.infobox{width:100%!important;float:none!important}}.navbox,.mw-editsection{display:none}</style></head>'),url:at,title:t+' - Wikipedia'}});
+  return fire('scrape',{url:at,formats:['rawHtml'],onlyMainContent:false,mobile:small,maxAge:fresh?0:3600000,timeout:30000},35000).then(function(x){
+    var d=JSON.parse(x).data||{},m=d.metadata||{},t=Array.isArray(m.title)?m.title[0]:m.title;if(!d.rawHtml||!/<\w/.test(d.rawHtml))throw new Error('empty');
+    return{html:d.rawHtml,url:String(isWeb(m.url)?m.url:at).split('#')[0],title:String(t||'')}})}
+
+/* Reader: the words and links of a page. It arrives as Markdown and is drawn piece by piece, never as markup */
+function readPage(u,why){
+  var me=++openNo;bar('read');frame=null;$('view').textContent='';$('view').append(el('div',{className:'pad'},el('div',{className:'wait'},el('span',{className:'lamp'}),'Opening '+host(u)+'…')));
+  call('https://search.parallel.ai/mcp',{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'web_fetch',arguments:{urls:[u],full_content:true}}},30000).then(function(x){
+    var j=JSON.parse(x.charAt(0)==='{'?x:x.slice(x.indexOf('{')));if(j.error||j.result.isError)throw new Error('refused');
+    var r=(JSON.parse(j.result.content[0].text).results||[])[0],md=r&&(r.full_content||(r.excerpts||[]).join('\n\n'));if(!md||md.trim().length<40)throw new Error('empty');
+    if(me!==openNo)return;var t=clean(r.title).trim()||host(u);document.title=t+' · Lookout';
+    $('view').textContent='';$('view').append(el('div',{className:'scroll'},el('article',{className:'wrap read'},el('small',{textContent:host(u)}),el('h1',{textContent:t}),markdown(md.slice(0,250000),u))));if(why)tell(why)}).catch(function(){
+    if(me!==openNo)return;
+    var lv=el('button',{type:'button',className:'btn',textContent:'Try Live view'}),rl=el('a',{className:'btn',href:u,target:'_blank',rel:'noopener noreferrer',textContent:'Open the real site'});lv.onclick=function(){livePage(u)};
+    $('view').textContent='';$('view').append(el('div',{className:'pad'},el('p',{className:'note',textContent:host(u)+' could not be opened in here. Check the address, or try one of these.'}),lv,rl))})}
+function markdown(md,base){
+  var links=[],out='',i=0,box=document.createDocumentFragment(),list=null,par=null,last='';
+  /* Pull links out first, since their text can hold line breaks and more brackets */
+  while(i<md.length){
+    var c=md[i];
+    if(c==='\\'&&i+1<md.length){out+=md[i+1];i+=2;continue}
+    if(c==='['){
+      var d=1,k=i+1;while(k<md.length&&d&&k-i<3000){if(md[k]==='\\')k++;else if(md[k]==='[')d++;else if(md[k]===']')d--;k++}
+      var g=!d&&md.slice(k,k+2500).match(/^\(\s*<?((?:[^\s()<>\\]|\\.|\([^\s()]*\))*)>?(?:\s+"((?:[^"\\]|\\.)*)")?\s*\)/);
+      if(g){var pic1=out.slice(-1)==='!',tx=clean(md.slice(i+1,k-1)).replace(/\s+/g,' ').trim()||(g[2]||'').replace(/\\/g,''),hr='';try{hr=new URL(g[1].replace(/\\(.)/g,'$1'),base).href}catch(e){}
+        if(pic1)out=out.slice(0,-1);
+        if(pic1&&isWeb(hr)){links.push({img:hr});out+='\u0001'+(links.length-1)+'\u0002'}
+        else if(!pic1&&tx){links.push({t:tx,u:isWeb(hr)?hr:''});out+='\u0001'+(links.length-1)+'\u0002'}
+        i=k+g[0].length;continue}}
+    out+=c;i++}
+  var inline=function(p,x){x.split(/(\u0001\d+\u0002|\*\*[^*\n]+\*\*|\x60[^\x60\n]+\x60)/).forEach(function(b){
+    var m=b.match(/^\u0001(\d+)\u0002$/);
+    if(m){var l=links[+m[1]];if(l.img)p.append(pic(l.img));else if(l.u){var n=a(l.u);n.textContent=l.t;p.append(n)}else p.append(l.t)}
+    else if(/^\*\*.+\*\*$/.test(b))inline(p.appendChild(el('strong')),b.slice(2,-2));
+    else if(/^\x60.+\x60$/.test(b))p.append(el('code',{textContent:b.slice(1,-1)}));
+    else p.append(b.replace(/<[^>]+>/g,''))})};
+  out.split('\n').forEach(function(l){
+    var x=l.trim(),m;if(!x||/^([*_-]\s*){3,}$/.test(x)){par=null;return}
+    if(/^\|?[\s:|-]+\|?$/.test(x)&&x.indexOf('-')>=0)return;
+    if(x===last)return;last=x;
+    if(m=x.match(/^(#{1,6})\s+(.*)/)){par=list=null;inline(box.appendChild(el(m[1].length<3?'h2':'h3')),m[2])}
+    else if(m=x.match(/^(?:[-*+]|\d+[.)])\s+(.*)/)){par=null;if(!list)list=box.appendChild(el('ul'));inline(list.appendChild(el('li')),m[1].replace(/^#+\s*/,''))}
+    else{list=null;x=x.replace(/^>+\s*/,'').replace(/^\||\|$/g,'').replace(/\s*\|\s*/g,' · ');if(par)par.append(' ');else par=box.appendChild(el('p'));inline(par,x)}});
+  return box}
 window.addEventListener('message',function(e){
   if(!frame||e.source!==frame.contentWindow||!e.data||e.data.lookout!==1)return;
   if(typeof e.data.go==='string'&&isWeb(e.data.go)&&e.data.go.length<8000)location.hash='#open='+encodeURIComponent(e.data.go);
