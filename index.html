@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lookout search</title>
+<meta name="description" content="Search the web, news, images and videos. No account needed.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0e3b47">
+<meta name="apple-mobile-web-app-title" content="Lookout">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e3b47'/%3E%3Cpath d='M30 20L4 10v22z' fill='%23ffe27a'/%3E%3Cpath d='M29 26h14l5 32H24z' fill='%23fff6ec'/%3E%3Cpath d='M28 34h16l1 8H27z' fill='%23e2492a'/%3E%3Cpath d='M28 18h16v8H28z' fill='%23ffe27a'/%3E%3Cpath d='M26 18a10 9 0 0 1 20 0z' fill='%23e2492a'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#fff;--ink:#10262d;--soft:#4b636b;--line:#d5dfe0;--wash:#fdeee5;--link:#a8361a;--sea:#0e3b47;--field:#fff;--btn:#0e3b47;--btnink:#fff;--sky1:#ff9573;--sky2:#ffd9b0;--onsky:#2a1009;--skyline:#d98a6c;--far:#d9694f;--sea1:#1c6070;--sea2:#114955;--rock:#0a2e38;--ray:#fff3b8;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1d24;--ink:#eaf3f2;--soft:#a5bcc0;--line:#26404a;--wash:#143039;--link:#ffab8f;--sea:#06151b;--field:#143039;--btn:#ff9b7c;--btnink:#1b0f0a;--sky1:#0d2836;--sky2:#3b5a6a;--onsky:#f3f8f7;--skyline:#6d8792;--far:#1d3d4b;--sea1:#10333f;--sea2:#0a2631;--rock:#04121a;--ray:#ffe58a;color-scheme:dark}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{min-height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:hidden}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px}
+:focus-visible{outline:3px solid #ff7a52;outline-offset:2px}
+h1,h2,h3{font-family:ui-rounded,"SF Pro Rounded","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;line-height:1.1;margin:0}
+.wrap{width:calc(100% - 32px);max-width:760px;margin-left:auto;margin-right:auto}
+form{display:flex;background:var(--field);color:var(--ink);border-radius:14px;padding:5px}
+form input{flex:1;border:0;background:none;padding:0 12px;height:46px;font-size:17px;outline:0;-webkit-appearance:none;appearance:none}
+form:focus-within{outline:3px solid #ff7a52;outline-offset:2px}
+form button{background:var(--btn);color:var(--btnink);border-radius:10px;padding:0 18px;font-weight:600;flex:none}
+input::placeholder{color:var(--soft);opacity:1}
+
+#home{min-height:100vh;display:flex;flex-direction:column;background:linear-gradient(var(--sky1),var(--sky2) 72%);color:var(--onsky);overflow:hidden}
+@supports(min-height:100svh){#home{min-height:100svh}}
+#home .wrap{padding-top:clamp(40px,9vh,96px);position:relative;z-index:1}
+#home h1{font-size:clamp(42px,12vw,62px);font-weight:800;letter-spacing:-.02em}
+#home p{margin:8px 0 20px;font-size:17px}
+#scene{display:block;width:100%;height:0;flex:1 0 320px;overflow:visible}
+#beam{transform-origin:270px 116px;animation:sweep 9s ease-in-out infinite alternate}
+@keyframes sweep{from{transform:rotate(-7deg)}to{transform:rotate(9deg)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+
+.modes{display:flex;margin-top:10px}
+.modes button{padding:0 14px;border-radius:22px;font-weight:500;margin-right:4px}
+.modes button[aria-pressed=true]{background:var(--sea);color:#fff}
+#past{margin-top:14px}
+#past header{display:flex;align-items:center;justify-content:space-between}
+#past h2{font-size:18px}
+#past ul{list-style:none;margin:0;padding:0}
+#past li{display:flex;border-top:1px solid var(--skyline)}
+#past li button:first-child{flex:1;text-align:left;padding:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.x{width:44px;flex:none}
+.txt{font-weight:600;text-decoration:underline;text-underline-offset:3px;padding:0}
+
+#top{background:var(--sea);color:#fff;padding:6px 0 8px;position:-webkit-sticky;position:sticky;top:0;z-index:5}
+#top .name{font-weight:800;font-size:21px;padding:0;color:#fff}
+#top .modes{margin-top:6px}
+#top .modes button[aria-pressed=true]{background:#ffd9b0;color:#2a1009}
+
+#out{padding:18px 0 48px;min-height:70vh}
+.wait{display:flex;align-items:center;color:var(--soft);margin:8px 0}
+.lamp{width:14px;height:14px;border-radius:50%;background:#ff7a52;margin-right:12px;animation:blink 1.1s ease-in-out infinite alternate}
+@keyframes blink{to{opacity:.25}}
+.note{background:var(--wash);border-radius:12px;padding:12px 14px;margin:0 0 14px}
+.about{display:flex;background:var(--wash);border-radius:14px;padding:16px;margin-bottom:10px;color:var(--ink);text-decoration:none}
+.about img{width:92px;height:92px;object-fit:contain;background:#fff;border-radius:10px;margin-left:14px;flex:none}
+.about div{flex:1}
+.about h2{font-size:21px;margin-bottom:6px}
+.about small,.hits small,.foot{color:var(--soft);font-size:14px}
+.hits{list-style:none;margin:0;padding:0}
+.hits li{border-top:1px solid var(--line)}
+.hits li:first-child{border:0}
+.hits a{display:flex;padding:14px 0;text-decoration:none;color:var(--ink);overflow-wrap:anywhere}
+.hits a>div{flex:1}
+.hits h3{font:600 18px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--link);margin:1px 0 3px}
+.hits a:hover h3{text-decoration:underline}
+.hits img{width:104px;height:78px;object-fit:cover;border-radius:10px;margin-left:14px;flex:none;background:var(--wash)}
+.hits.video img{width:148px;height:84px}
+.pics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}
+@media(min-width:560px){.pics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.pics a{color:var(--ink);text-decoration:none;font-size:14px;line-height:1.35}
+.pics img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:var(--wash);margin-bottom:6px}
+.pics span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pics small{color:var(--soft);display:block;font-size:13px}
+.more{display:block;width:100%;background:var(--wash);border-radius:12px;font-weight:600;margin:16px 0}
+</style>
+</head>
+<body>
+<main id="home">
+  <div class="wrap">
+    <h1>Lookout</h1>
+    <p>Search the whole web. No account needed.</p>
+    <form id="f1" role="search"><input id="q1" type="search" enterkeyhint="search" autocomplete="off" placeholder="What are you looking for?" aria-label="Search the web"><button>Search</button></form>
+    <div class="modes" role="group" aria-label="Type of search"></div>
+    <section id="past" hidden><header><h2>Recent</h2><button class="txt" id="clear">Clear all</button></header><ul></ul></section>
+  </div>
+  <svg id="scene" viewBox="0 0 400 420" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+    <defs>
+      <linearGradient id="ray" x1="1" x2="0"><stop offset="0" stop-color="var(--ray)" stop-opacity=".95"/><stop offset="1" stop-color="var(--ray)" stop-opacity="0"/></linearGradient>
+      <linearGradient id="sea" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--sea1)"/><stop offset="1" stop-color="var(--sea2)"/></linearGradient>
+      <clipPath id="tw"><path d="M252 142h36l12 150h-60z"/></clipPath>
+    </defs>
+    <path d="M-400 262C-300 226-240 250-170 238S-40 214 30 240s120 4 190 22H-400z" fill="var(--far)" opacity=".55"/>
+    <path d="M300 262c60-30 110-26 170-14s120-20 330 14z" fill="var(--far)" opacity=".75"/>
+    <rect x="-2000" y="260" width="4400" height="170" fill="url(#sea)"/>
+    <g id="beam"><path d="M270 108L-420 10V210L270 124z" fill="url(#ray)"/></g>
+    <path d="M20 282h90M-60 304h120M96 322h84M-160 340h130M30 362h70M-260 296h110M420 300h120M470 336h90" stroke="var(--ray)" stroke-width="3" stroke-linecap="round" opacity=".35"/>
+    <path d="M70 300h58l-10 15H82z" fill="var(--rock)"/><path d="M97 296v-46l-24 42z" fill="#fff3e6"/><path d="M101 296v-38l20 34z" fill="#ffc9a8"/>
+    <path d="M176 330c16-32 36-40 62-44 30-6 60-2 80 14 26 18 50 14 74 34 60 40 400 60 500 96H110c20-50 46-60 66-100z" fill="var(--rock)"/>
+    <path d="M252 142h36l12 150h-60z" fill="#fff6ec"/>
+    <g clip-path="url(#tw)"><path d="M230 172h80v30h-80zM230 232h80v30h-80z" fill="#e2492a"/><path d="M276 130h40v170h-28z" fill="#5a1a2c" opacity=".26"/></g>
+    <path d="M264 292v-18a7 7 0 0 1 14 0v18zM266 212h8v12h-8z" fill="#0a2e38"/>
+    <path d="M244 134h52v9h-52z" fill="#0a2e38"/><rect x="256" y="100" width="28" height="34" fill="#ffe58a"/><circle cx="270" cy="116" r="9" fill="#fff"/>
+    <path d="M256 100v34M270 100v6M284 100v34" stroke="#0a2e38" stroke-width="3"/><path d="M250 101c4-14 12-20 20-22 8 2 16 8 20 22z" fill="#e2492a"/><path d="M270 80V68" stroke="#0a2e38" stroke-width="3" stroke-linecap="round"/>
+  </svg>
+</main>
+<div id="res" hidden>
+  <header id="top"><div class="wrap">
+    <button class="name" id="back" aria-label="Lookout, back to start">Lookout</button>
+    <form id="f2" role="search"><input id="q2" type="search" enterkeyhint="search" autocomplete="off" aria-label="Search the web"><button>Search</button></form>
+    <div class="modes" role="group" aria-label="Type of search"></div>
+  </div></header>
+  <main class="wrap" id="out" aria-live="polite"></main>
+</div>
+<noscript><p style="padding:16px">Lookout needs JavaScript turned on to search.</p></noscript>
+
+<script>
+(function(){
+'use strict';
+var $=function(i){return document.getElementById(i)};
+function el(t,p){var e=document.createElement(t);for(var k in p||{})e[k]=p[k];for(var i=2;i<arguments.length;i++)if(arguments[i])e.append(arguments[i]);return e}
+var MODES={web:'Web',news:'News',images:'Images',videos:'Videos'},KEY='lookout.site.v1';
+var mode='web',past=[],turn=0,cache={},rest={};
+try{var p0=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(p0))past=p0.filter(function(x){return typeof x==='string'}).slice(0,15)}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(past))}catch(e){}}
+
+/* Text helpers */
+function isWeb(u){return /^https?:\/\//i.test(u||'')}
+function host(u){try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return ''}}
+function words(s){return (s.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[]).filter(function(w){return w.length>2})}
+function clean(s){return String(s||'').replace(/data:[\w+\/.-]+;base64,[\w+\/=]*/g,' ').replace(/!\[[^\]]*\]\([^)]*\)/g,' ').replace(/\[([^\[\]]*)\]\([^)]*\)/g,'$1').replace(/\[([^\[\]]*)\]\([^)]*\)/g,'$1')
+  .replace(/https?:\/\/\S+/g,' ').replace(/<[^>]*>/g,' ').replace(/\\/g,' ').replace(/[*_`#|>\[\]]+/g,' ')}
+/* Results can carry most of a page, so show the part that best matches the search */
+function snippet(s,q,title){
+  var w=words(q),t=(title||'').toLowerCase(),best=-1,at=0;
+  var parts=clean(s).split(/\n+|[.!?]\s+/).map(function(x){return x.replace(/\s+/g,' ').trim()}).filter(function(x,i,all){return x.length>24&&t.indexOf(x.toLowerCase())<0&&!/\S{45}/.test(x)&&all.indexOf(x)===i});
+  parts.forEach(function(x,i){var l=x.toLowerCase(),n=w.filter(function(k){return l.indexOf(k)>=0}).length*2+(x.length>60?1:0)-i*.08;if(n>best){best=n;at=i}});
+  var o='';for(var i=at;i<parts.length&&o.length<120;i++)o+=(o?'. ':'')+parts[i];
+  return o.length>200?o.slice(0,200).replace(/\s\S*$/,'')+'…':o}
+
+/* Calling a service, with a time limit */
+function call(u,body,ms){
+  var c=new AbortController(),t=setTimeout(function(){c.abort()},ms||12000);
+  return fetch(u,{method:body?'POST':'GET',signal:c.signal,credentials:'omit',headers:body?{'Content-Type':'application/json','Accept':'application/json, text/event-stream'}:{},body:body?JSON.stringify(body):undefined})
+    .then(function(r){if(!r.ok){var e=new Error('HTTP '+r.status);e.status=r.status;throw e}return r.text()}).then(function(x){clearTimeout(t);return x},function(e){clearTimeout(t);throw e})}
+function firecrawl(q,m,n){
+  var kind=m==='news'?'news':m==='images'?'images':'web';
+  return call('https://api.firecrawl.dev/v2/search',{query:m==='videos'?q+' site:youtube.com':q,limit:n,sources:[kind]}).then(function(x){
+    var d=(JSON.parse(x).data||{})[kind]||[];
+    return d.map(function(r){return{url:r.url,title:r.title,text:r.description||r.snippet,date:r.date,img:r.imageUrl}})})}
+function parallel(q,m){
+  var want=m==='news'?'latest news about '+q:m==='videos'?'YouTube videos about '+q:q;
+  return call('https://search.parallel.ai/mcp',{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'web_search',arguments:{objective:want,search_queries:[(m==='videos'?'site:youtube.com ':'')+q+(m==='news'?' news':'')]}}}).then(function(x){
+    var j=JSON.parse(x.charAt(0)==='{'?x:x.slice(x.indexOf('{')));
+    if(j.error||j.result.isError)throw new Error('refused');
+    return JSON.parse(j.result.content[0].text).results.map(function(r){return{url:r.url,title:r.title,text:(r.excerpts||[]).join('\n'),date:m==='news'?r.publish_date:''}})})}
+function mwmbl(q,m){
+  var join=function(a){return (a||[]).map(function(t){return t.value}).join('')};
+  return call('https://api.mwmbl.org/api/v1/search/?s='+encodeURIComponent(q+(m==='videos'?' youtube':''))).then(function(x){
+    return JSON.parse(x).slice(0,20).map(function(r){return{url:r.url,title:join(r.title),text:join(r.extract)}})})}
+function commons(q){
+  return call('https://commons.wikimedia.org/w/api.php?origin=*&action=query&generator=search&gsrnamespace=6&gsrlimit=24&prop=imageinfo&iiprop=url|mime&iiurlwidth=400&format=json&gsrsearch='+encodeURIComponent(q)).then(function(x){
+    var g=(JSON.parse(x).query||{}).pages||{};
+    return Object.keys(g).map(function(k){var i=(g[k].imageinfo||[{}])[0];return{url:i.descriptionurl,title:g[k].title.replace(/^File:|\.\w+$/g,''),img:i.thumburl,mime:i.mime}}).filter(function(r){return /^image/.test(r.mime||'')})})}
+function tidy(list,m){
+  var seen={};
+  return list.filter(function(r){
+    if(!isWeb(r.url)||(m==='images'&&!isWeb(r.img)))return false;
+    if(m==='videos'&&!yt(r.url))return false;
+    var k=m==='images'?r.img:r.url.replace(/[#].*$|\/$/g,'');var same=m==='images'?k:host(r.url)+'|'+String(r.title).toLowerCase();if(seen[k]||seen[same])return false;return seen[k]=seen[same]=true})}
+function yt(u){var m=String(u).match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/)|youtu\.be\/)([\w-]{11})/);return m&&m[1]}
+
+/* Best service first; the next one takes over when a service is busy, over its limit or finds nothing */
+function find(q,m,n){
+  var line=m==='images'?[['Firecrawl',firecrawl],['Wikimedia Commons',commons]]:[['Firecrawl',firecrawl],['Parallel',parallel],['Mwmbl',mwmbl]];
+  var failed=0,i=0;
+  function next(){
+    if(i>=line.length){if(failed===line.length)throw new Error('all failed');return{list:[],from:''}}
+    var name=line[i][0],fn=line[i][1];i++;
+    if(rest[name]>Date.now()){failed++;return next()}
+    return Promise.resolve().then(function(){return fn(q,m,n)}).then(function(l){l=tidy(l,m);return l.length?{list:l,from:name}:next()},
+      function(e){failed++;if(e.status===402||e.status===429||e.status===403)rest[name]=Date.now()+10*60000;return next()})}
+  return Promise.resolve().then(next)}
+/* A short summary when the search names something Wikipedia has a page on */
+function about(q){
+  return call('https://en.wikipedia.org/w/api.php?origin=*&action=query&generator=search&gsrlimit=1&prop=extracts|pageimages|info&inprop=url&exintro=1&explaintext=1&exsentences=2&piprop=thumbnail&pithumbsize=240&format=json&gsrsearch='+encodeURIComponent(q),null,7000).then(function(x){
+    var g=(JSON.parse(x).query||{}).pages||{},p=g[Object.keys(g)[0]];if(!p||!p.extract)return null;
+    var a=words(p.title.replace(/\(.*\)/,'')),b=words(q);
+    return a.length&&a.every(function(w){return b.indexOf(w)>=0})&&a.length*2>=b.length?{title:p.title,text:p.extract,url:p.fullurl,img:p.thumbnail&&p.thumbnail.source}:null}).catch(function(){return null})}
+
+/* Drawing */
+function a(u){return el('a',{href:u,target:'_blank',rel:'noopener noreferrer'})}
+function pic(src,gone){var i=el('img',{alt:'',loading:'lazy',decoding:'async',referrerPolicy:'no-referrer',src:src});i.onerror=function(){(gone?i.closest(gone):i).remove()};return i}
+function row(r,q,m){
+  var l=a(r.url),v=m==='videos'&&yt(r.url),t=el('div',{},el('small',{textContent:host(r.url)+(r.date?' · '+r.date:'')}),el('h3',{textContent:clean(r.title).trim()||host(r.url)}),snippet(r.text,q,r.title));
+  l.append(t);
+  if(v)l.append(pic('https://i.ytimg.com/vi/'+v+'/mqdefault.jpg'));
+  else if(m==='news'&&/^(https:|data:image\/)/.test(r.img||''))l.append(pic(r.img));
+  return el('li',{},l)}
+function draw(q,m,d,card,n){
+  var out=$('out');out.textContent='';
+  if(card){var c=a(card.url);c.className='about';c.append(el('div',{},el('h2',{textContent:card.title}),card.text+' ',el('small',{textContent:'Wikipedia'})));if(card.img)c.append(pic(card.img));out.append(c)}
+  if(!d.list.length){out.append(el('p',{className:'note',textContent:'Nothing found for “'+q+'”. Try fewer or different words.'}));return}
+  if(m==='images'){var g=el('div',{className:'pics'});d.list.forEach(function(r){var l=a(r.url);l.append(pic(r.img,'a'),el('span',{textContent:r.title||''}),el('small',{textContent:host(r.url)}));g.append(l)});out.append(g)}
+  else{var u=el('ul',{className:'hits'+(m==='videos'?' video':'')});d.list.forEach(function(r){u.append(row(r,q,m))});out.append(u)}
+  if(d.from==='Firecrawl'&&n<40&&d.list.length>=n*.6){var b=el('button',{className:'more',type:'button',textContent:'More results'});
+    b.onclick=function(){b.textContent='Getting more…';b.disabled=true;run(q,m,n+(m==='images'?20:10),true)};out.append(b)}
+  out.append(el('p',{className:'foot',textContent:'Results from '+d.from+'.'}))}
+function modes(){document.querySelectorAll('.modes').forEach(function(box){box.textContent='';Object.keys(MODES).forEach(function(k){
+  var b=el('button',{type:'button',textContent:MODES[k]});b.setAttribute('aria-pressed',String(k===mode));
+  b.onclick=function(){if(k===mode)return;var top=box.closest('#top'),q=$('q2').value.trim();if(top&&q)go(q,k);else{mode=k;modes()}};box.append(b)})})}
+function recent(){
+  $('past').hidden=!past.length;var u=$('past').querySelector('ul');u.textContent='';
+  past.slice(0,5).forEach(function(q){var o=el('button',{type:'button',textContent:q}),d=el('button',{type:'button',className:'x',textContent:'×'});
+    d.setAttribute('aria-label','Remove '+q);o.onclick=function(){go(q,mode)};d.onclick=function(){past=past.filter(function(y){return y!==q});save();recent()};u.append(el('li',{},o,d))})}
+
+/* Searching. The search lives after the # so Back works and links can be sent */
+function run(q,m,n,keep){
+  var me=++turn,id=m+'|'+q.toLowerCase(),old=cache[id];n=n||(m==='images'?20:10);
+  if(old&&!keep){draw(q,m,old.d,old.card,old.n);return}
+  if(!keep){$('out').textContent='';$('out').append(el('div',{className:'wait'},el('span',{className:'lamp'}),'Searching the web…'))}
+  Promise.all([find(q,m,n),keep&&old?old.card:m==='web'?about(q):null]).then(function(r){
+    if(me!==turn)return;cache[id]={d:r[0],card:r[1],n:n};draw(q,m,r[0],r[1],n)},
+  function(){
+    if(me!==turn)return;
+    if(keep&&old){draw(q,m,old.d,old.card,99);return}
+    var b=el('button',{className:'more',type:'button',textContent:'Try again'});b.onclick=function(){rest={};run(q,m)};
+    $('out').textContent='';$('out').append(el('p',{className:'note',textContent:navigator.onLine===false?'You are offline. Connect to the internet, then try again.':'The search services did not answer. They may be busy, or this device may have used up its free searches for now.'}),b)})}
+function go(q,m){q=q.trim();if(!q)return;if(document.activeElement)document.activeElement.blur();
+  var h='#'+m+'='+encodeURIComponent(q);if(location.hash===h)route();else location.hash=h}
+function route(){
+  var h=location.hash.match(/^#(web|news|images|videos)=(.+)$/),q='';
+  if(h)try{q=decodeURIComponent(h[2]).trim()}catch(e){}
+  $('home').hidden=!!q;$('res').hidden=!q;window.scrollTo(0,0);
+  if(!q){turn++;document.title='Lookout search';$('q1').value='';modes();recent();return}
+  mode=h[1];modes();$('q2').value=q;document.title=q+' · Lookout';
+  past=[q].concat(past.filter(function(x){return x.toLowerCase()!==q.toLowerCase()})).slice(0,15);save();
+  run(q,mode)}
+$('f1').onsubmit=function(e){e.preventDefault();go($('q1').value,mode)};
+$('f2').onsubmit=function(e){e.preventDefault();go($('q2').value,mode)};
+$('back').onclick=function(){location.hash=''};
+$('clear').onclick=function(){past=[];save();recent()};
+window.addEventListener('hashchange',route);route();
+})();
+</script>
+</body>
+</html>
