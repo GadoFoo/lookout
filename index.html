@@ -8,6 +8,9 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0e3b47">
 <meta name="apple-mobile-web-app-title" content="Lookout">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e3b47'/%3E%3Cpath d='M30 20L4 10v22z' fill='%23ffe27a'/%3E%3Cpath d='M29 26h14l5 32H24z' fill='%23fff6ec'/%3E%3Cpath d='M28 34h16l1 8H27z' fill='%23e2492a'/%3E%3Cpath d='M28 18h16v8H28z' fill='%23ffe27a'/%3E%3Cpath d='M26 18a10 9 0 0 1 20 0z' fill='%23e2492a'/%3E%3C/svg%3E">
 <style>
 :root{--bg:#fff;--ink:#10262d;--soft:#4b636b;--line:#d5dfe0;--wash:#fdeee5;--link:#a8361a;--sea:#0e3b47;--field:#fff;--btn:#0e3b47;--btnink:#fff;--sky1:#ff9573;--sky2:#ffd9b0;--onsky:#2a1009;--skyline:#d98a6c;--far:#d9694f;--sea1:#1c6070;--sea2:#114955;--rock:#0a2e38;--ray:#fff3b8;color-scheme:light}
@@ -103,6 +106,9 @@ body.viewing{overflow:hidden}
 #view .scroll{flex:1;min-height:0;overflow-y:auto}
 #view .scroll .wrap{padding:14px 0 40px}
 .hits h3{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.open{display:block;margin:16px 0;padding:16px;border-radius:16px;background:var(--btn);color:var(--btnink);font-weight:700;font-size:20px;text-align:center;text-decoration:none}
+.off b{user-select:all;-webkit-user-select:all;font-size:19px}
+#get{margin-top:14px;font-size:15px;color:var(--onsky)}#get button,#get a{font:inherit;font-weight:700;color:inherit;background:none;border:0;padding:10px 0;text-decoration:underline;cursor:pointer}
 .read h1{font-size:clamp(26px,7vw,38px);margin:4px 0 16px;overflow-wrap:anywhere}
 .read h2{font-size:22px;margin:24px 0 8px}.read h3{font-size:19px;margin:18px 0 6px}
 .read p,.read ul{margin:0 0 12px;overflow-wrap:anywhere}.read ul{padding-left:20px}.read li{margin-bottom:6px}
@@ -128,9 +134,14 @@ body.viewing{overflow:hidden}
 <main id="home">
   <div class="wrap">
     <h1>Lookout</h1>
+    <noscript><style>#home form,#home .modes,#home .wrap>p:not(.off){display:none}</style>
+    <p class="off">This is only a preview of the file, so searching is switched off here. Open Lookout in your browser instead.</p>
+    <a class="open" href="https://gadofoo.github.io/lookout/">Open Lookout</a>
+    <p class="off">If the button does nothing, type this address in Safari or Chrome:<br><b>gadofoo.github.io/lookout</b></p></noscript>
     <p>Search the web and open sites right here. No account needed.</p>
     <form id="f1" role="search"><input id="q1" type="search" enterkeyhint="go" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Search or type a web address" aria-label="Search or type a web address"><button>Search</button></form>
     <div class="modes" role="group" aria-label="Type of search"></div>
+    <div id="get" hidden></div>
     <section id="past" hidden><header><h2>Recent</h2><button class="txt" id="clear">Clear all</button></header><ul></ul></section>
   </div>
   <svg id="scene" viewBox="0 0 400 420" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
@@ -163,7 +174,6 @@ body.viewing{overflow:hidden}
   <main class="wrap" id="out" aria-live="polite"></main>
   <section id="view" aria-label="Website"></section>
 </div>
-<noscript><p style="padding:16px">Lookout needs JavaScript turned on to search.</p></noscript>
 
 <script>
 (function(){
@@ -332,7 +342,12 @@ function special(u){
   if(q&&(/^google\.[a-z.]+$/.test(h)&&first==='search'||h==='bing.com'&&first==='search'||h==='duckduckgo.com'))return{go:'#web='+e(q)};
   if(!first&&/^(google\.com|bing\.com|duckduckgo\.com)$/.test(h))return{go:''};
   return null}
-function player(src){mount(function(f){f.referrerPolicy='strict-origin-when-cross-origin';f.allow='autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write';f.src=src})}
+var SITE='https://gadofoo.github.io/lookout/',SAVED=!/^https?:$/.test(location.protocol);
+function player(src){
+  /* YouTube and Twitch only play on a real web address, not in a downloaded copy */
+  if(SAVED&&/^https:\/\/[\w.]*(youtube-nocookie\.com|twitch\.tv)\//.test(src)){
+    frame=null;$('view').textContent='';$('view').append(el('div',{className:'pad'},el('p',{className:'note',textContent:'This video cannot play in a downloaded copy of Lookout. It plays on the Lookout website.'}),el('a',{className:'btn',href:SITE+'#open='+encodeURIComponent(shown),target:'_blank',rel:'noopener',textContent:'Play it on the website'})));return}
+  mount(function(f){f.referrerPolicy='strict-origin-when-cross-origin';f.allow='autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write';f.src=src})}
 
 /* Pages found on one site only */
 function onSite(site,q,n){
@@ -479,7 +494,7 @@ function openView(u){
   shown=u;document.body.classList.add('viewing');$('q2').value=u;label();$('real').href=u;document.title=host(u)+' · Lookout';
   var v=null;try{v=special(u)}catch(e){}
   if(v&&v.read)v=0;
-  if(v&&v.go!==undefined){location.replace(location.pathname+location.search+(v.go||'#'));return}
+  if(v&&v.go!==undefined){location.replace(v.go||'#');return}
   if(v){$('live').hidden=$('read').hidden=true;$('again').onclick=function(){if('feed' in v)delete feeds[v.feed||'Trending'];openView(u)};
     if('feed' in v){document.title='TikTok · Lookout';feedView(v.feed)}else if(v.list)listView(v.list,v.q);else{openNo++;player(v.src)}return}
   if(v===0)readPage(u);else loadPage(u)}
@@ -592,6 +607,19 @@ $('back').onclick=function(){location.hash=''};
 $('clear').onclick=function(){past=[];save();recent()};
 window.addEventListener('hashchange',function(){route()});
 window.addEventListener('pageshow',function(e){if(e.persisted&&!$('home').hidden){$('q1').value='';label();recent()}});
+/* Keeping Lookout on a phone: an app icon, rather than a downloaded file */
+var ask=null;
+function keep(){
+  var g=$('get'),app=navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);g.textContent='';g.hidden=false;
+  if(SAVED)g.append('This is a downloaded copy. ',el('a',{href:SITE,target:'_blank',rel:'noopener',textContent:'Open the full website'}));
+  else if(app)g.hidden=true;
+  else if(ask){var b=el('button',{type:'button',textContent:'Install Lookout as an app'});b.onclick=function(){var p=ask;ask=null;p.prompt();keep()};g.append(b)}
+  else if(/iPhone|iPad|iPod/.test(navigator.userAgent))g.append('To keep it on your phone, tap Share, then Add to Home Screen.');
+  else if(/Android/.test(navigator.userAgent))g.append('To keep it on your phone, open the browser menu, then tap Add to Home screen.');
+  else g.hidden=true}
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();ask=e;keep()});
+window.addEventListener('appinstalled',function(){ask=null;$('get').hidden=true});
+keep();
 route(true);
 })();
 </script>

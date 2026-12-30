@@ -1,0 +1,29 @@
+{
+ "name": "Lookout search",
+ "short_name": "Lookout",
+ "description": "Search the web and open sites.",
+ "id": "/lookout/",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#0e3b47",
+ "theme_color": "#0e3b47",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512-mask.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
